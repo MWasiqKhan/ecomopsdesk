@@ -1,5 +1,5 @@
-// Database access. In production the data lives in Neon Postgres (DATABASE_URL, provided by the
-// Vercel Marketplace integration). For local testing only, DATABASE_URL="pglite:<folder>" runs an
+// Database access. In production the data lives in Neon Postgres (OPS_DATABASE_URL, or DATABASE_URL
+// from the Vercel Marketplace integration). For local testing only, DATABASE_URL="pglite:<folder>" runs an
 // in-process Postgres instead. Queries are written with "?" placeholders; they are numbered for
 // Postgres here. Kept free of app imports so the command-line scripts in /scripts can load it too.
 import { neon, neonConfig, Pool } from "@neondatabase/serverless";
@@ -218,8 +218,9 @@ const g = globalThis as unknown as { __opsDriver?: Promise<Driver> };
 async function driver(): Promise<Driver> {
   if (!g.__opsDriver) {
     g.__opsDriver = (async () => {
-      const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-      if (!url) throw new Error("DATABASE_URL is not set. Connect the Neon database to this Vercel project, then run: vercel env pull .env.local");
+      // OPS_DATABASE_URL picks the database explicitly when a project has more than one connected.
+      const url = process.env.OPS_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+      if (!url) throw new Error("No database is set. Add OPS_DATABASE_URL (or connect Neon so DATABASE_URL exists) in the Vercel project, then run: vercel env pull .env.local");
       const d = url.startsWith("pglite:") ? await pgliteDriver(url.slice(7)) : await neonDriver(url);
       await migrate(d);
       return d;

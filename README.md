@@ -3,7 +3,7 @@
 The daily operations app for the EcomAuto and EcomDigitz teams: brands → platforms → clients,
 with calendars for listings, orders, buyer replies and refunds, budgets, remarks, and PDF reports.
 
-Hosting: **Vercel**. Database: **Neon Postgres**, connected through the Vercel Marketplace.
+Hosting: **Vercel**. Database: **Neon Postgres**, connected through the Vercel Marketplace. The app uses `OPS_DATABASE_URL` when set, otherwise `DATABASE_URL`.
 
 ---
 
