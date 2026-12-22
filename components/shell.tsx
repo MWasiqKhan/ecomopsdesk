@@ -22,7 +22,12 @@ export function TopBar({ user, showTeam }: { user: { name: string; email: string
   return (
     <header className="top">
       <div className="top__in">
-        <Link href="/" className="mark" aria-label={`${APP_NAME} home`}><i>{APP_NAME[0]}</i><span>{APP_NAME}</span></Link>
+        <Link href="/" className="mark" aria-label={`${APP_NAME} home`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mark__full" src="/brand/opsledger-logo.png" alt={APP_NAME} width={125} height={30} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mark__icon" src="/brand/opsledger-mark.png" alt={APP_NAME} width={30} height={30} />
+        </Link>
         <nav className="nav" aria-label="Main">
           {links.map((l) => <Link key={l.href} href={l.href} className={l.on ? "on" : ""}>{l.label}</Link>)}
         </nav>

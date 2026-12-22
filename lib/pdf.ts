@@ -9,10 +9,14 @@ import type { Report } from "./report";
 // The built-in PDF fonts only cover Latin-1 plus a few typographic marks.
 const clean = (v: string) => String(v ?? "").replace(/•/g, "*").replace(/[−–]/g, "-").replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF—‘’“”…]/g, "");
 
-function logoData(brand: string): string | null {
+/** The brand logo as a data URL plus its width/height ratio (read from the PNG header). */
+function logoData(brand: string): { url: string; ratio: number } | null {
   const b = BRANDS.find((x) => x.id === brand);
   if (!b?.logo) return null;
-  try { return "data:image/png;base64," + readFileSync(path.join(process.cwd(), "public", b.logo)).toString("base64"); } catch { return null; }
+  try {
+    const buf = readFileSync(path.join(process.cwd(), "public", b.logo));
+    return { url: "data:image/png;base64," + buf.toString("base64"), ratio: buf.readUInt32BE(16) / buf.readUInt32BE(20) };
+  } catch { return null; }
 }
 
 export function reportPdf(r: Report): Uint8Array {
@@ -21,7 +25,7 @@ export function reportPdf(r: Report): Uint8Array {
   const INK: [number, number, number] = [17, 26, 46], MUTE: [number, number, number] = [110, 120, 142], BLUE: [number, number, number] = [36, 83, 255], SOFT: [number, number, number] = [244, 246, 250];
   let y = M;
   const logo = logoData(r.brand);
-  if (logo) doc.addImage(logo, "PNG", M, y, 128, 30);
+  if (logo) doc.addImage(logo.url, "PNG", M, y, Math.min(190, 30 * logo.ratio), Math.min(190, 30 * logo.ratio) / logo.ratio);
   else { doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...INK); doc.text("Ecom", M, y + 22); doc.setTextColor(233, 130, 12); doc.text("Digitz", M + doc.getTextWidth("Ecom"), y + 22); }
   doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...INK); doc.text(r.title, W - M, y + 12, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTE);

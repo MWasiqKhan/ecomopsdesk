@@ -9,7 +9,7 @@ export type Role = "developer" | "owner" | "admin" | "team";
 
 export const BRANDS: { id: BrandId; name: string; logo: string | null }[] = [
   { id: "ecomauto", name: "EcomAuto", logo: "/img/logo.png" },
-  { id: "ecomdigitz", name: "EcomDigitz", logo: null },
+  { id: "ecomdigitz", name: "EcomDigitz", logo: "/img/ecomdigitz.png" },
 ];
 
 export const PLATFORMS: { id: PlatformId; name: string; img: string | null }[] = [

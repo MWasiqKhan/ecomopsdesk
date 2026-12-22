@@ -3,7 +3,8 @@ import { APP_NAME } from "@/lib/config";
 export function AuthSide() {
   return (
     <aside className="auth__side">
-      <div className="mark"><i>{APP_NAME[0]}</i><span>{APP_NAME}</span></div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/opsledger-logo.png" alt={APP_NAME} width={166} height={40} style={{ height: 40, width: "auto" }} />
       <div>
         <h2>Every store, every order, every day.</h2>
         <p>The daily work log for the EcomAuto and EcomDigitz teams: listings, orders, buyer replies and refunds for each client, kept on our own server.</p>
