@@ -11,7 +11,7 @@ export interface Q {
   run(sql: string, params?: unknown[]): Promise<number>; // rows changed
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -53,6 +53,9 @@ const SCHEMA = `
     used_by INTEGER REFERENCES users(id),
     revoked_at TEXT
   );
+  -- v2: a link belongs to the first browser that opens it (open_key = SHA-256 of that browser's cookie)
+  ALTER TABLE invites ADD COLUMN IF NOT EXISTS opened_at TEXT;
+  ALTER TABLE invites ADD COLUMN IF NOT EXISTS open_key TEXT;
 
   CREATE TABLE IF NOT EXISTS login_attempts (
     key TEXT PRIMARY KEY,

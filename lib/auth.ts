@@ -14,7 +14,7 @@ const DAYS = 7;
 
 export type SessionUser = { id: number; name: string; email: string; role: Role };
 
-async function secureCookies(): Promise<boolean> {
+export async function secureCookies(): Promise<boolean> {
   if (process.env.OPS_SECURE_COOKIES === "1") return true;
   if (process.env.OPS_SECURE_COOKIES === "0") return false;
   return (await headers()).get("x-forwarded-proto") === "https";

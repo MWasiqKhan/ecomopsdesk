@@ -1,9 +1,11 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, nowIso, tx } from "@/lib/db";
 import { hashPassword, passwordProblem, sha256, verifyPassword } from "@/lib/crypto";
-import { clearFails, createSession, destroySession, lockedFor, recordFail, requestMeta } from "@/lib/auth";
+import { clearFails, createSession, destroySession, lockedFor, recordFail, requestMeta, secureCookies } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 
 export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
@@ -40,21 +42,47 @@ export async function logout() {
   redirect("/login");
 }
 
-type InviteRow = { id: number; kind: "invite" | "reset"; role: "admin" | "team" | null; email: string | null; user_id: number | null; created_by: number; expires_at: string; used_at: string | null; revoked_at: string | null };
+type InviteRow = { id: number; kind: "invite" | "reset"; role: "admin" | "team" | null; email: string | null; user_id: number | null; created_by: number; expires_at: string; used_at: string | null; revoked_at: string | null; opened_at: string | null; open_key: string | null };
+
+// Each browser gets a random key in this cookie. The first browser to press "Open invite" owns the link;
+// any other browser or device is refused, so a forwarded or leaked link is useless.
+const INVITE_COOKIE = "ops_ik";
+const browserKey = async () => {
+  const k = (await cookies()).get(INVITE_COOKIE)?.value;
+  return k ? sha256(k) : null;
+};
 
 /** Finds a link that can still be used, or explains why not. */
 export async function checkInvite(token: string): Promise<{ ok: true; invite: InviteRow; userName?: string } | { ok: false; error: string }> {
-  const inv = await db.get<InviteRow>("SELECT id, kind, role, email, user_id, created_by, expires_at, used_at, revoked_at FROM invites WHERE token_hash = ?", [sha256(token)]);
+  const inv = await db.get<InviteRow>("SELECT id, kind, role, email, user_id, created_by, expires_at, used_at, revoked_at, opened_at, open_key FROM invites WHERE token_hash = ?", [sha256(token)]);
   if (!inv) return { ok: false, error: "This link is not valid. Ask the owner for a new one." };
   if (inv.revoked_at) return { ok: false, error: "This link was cancelled. Ask the owner for a new one." };
   if (inv.used_at) return { ok: false, error: "This link has already been used. Each link works once." };
   if (inv.expires_at < nowIso()) return { ok: false, error: "This link has expired. Ask the owner for a new one." };
+  if (inv.opened_at && inv.open_key !== (await browserKey()))
+    return { ok: false, error: "This link was already opened on another device or browser. Each link works once. Ask the owner for a new one." };
   if (inv.kind === "reset") {
     const u = await db.get<{ name: string; active: number }>("SELECT name, active FROM users WHERE id = ?", [inv.user_id]);
     if (!u || !u.active) return { ok: false, error: "This account is turned off." };
     return { ok: true, invite: inv, userName: u.name };
   }
   return { ok: true, invite: inv };
+}
+
+/** Claims the link for this browser. Done on a button press, so link previews in chat apps cannot use it up. */
+export async function openInvite(fd: FormData) {
+  const token = String(fd.get("token") || "");
+  const chk = await checkInvite(token);
+  if (chk.ok && !chk.invite.opened_at) {
+    const jar = await cookies();
+    let key = jar.get(INVITE_COOKIE)?.value;
+    if (!key) {
+      key = randomBytes(32).toString("base64url");
+      jar.set(INVITE_COOKIE, key, { httpOnly: true, sameSite: "lax", secure: await secureCookies(), path: "/", maxAge: 30 * 86400 });
+    }
+    await db.run("UPDATE invites SET opened_at = ?, open_key = ? WHERE id = ? AND opened_at IS NULL", [nowIso(), sha256(key), chk.invite.id]);
+  }
+  redirect(`/invite/${encodeURIComponent(token)}`);
 }
 
 export async function acceptInvite(_: FormState, fd: FormData): Promise<FormState> {
@@ -67,6 +95,7 @@ export async function acceptInvite(_: FormState, fd: FormData): Promise<FormStat
   const chk = await checkInvite(token);
   if (!chk.ok) return { error: chk.error, fields };
   const inv = chk.invite;
+  if (!inv.opened_at) return { error: "Open the link first, then fill in the form.", fields };
   const problem = passwordProblem(password);
   if (problem) return { error: problem, fields };
   if (password !== confirm) return { error: "The two passwords do not match.", fields };

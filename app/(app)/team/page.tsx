@@ -10,15 +10,15 @@ import { InviteBox, InviteRowActions, OwnershipBox, UserRowActions } from "./con
 
 export const metadata: Metadata = { title: "Team & access" };
 
-type InviteRow = { id: number; kind: "invite" | "reset"; role: Role | null; email: string | null; note: string; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; by_name: string | null; for_name: string | null; used_name: string | null };
+type InviteRow = { id: number; kind: "invite" | "reset"; role: Role | null; email: string | null; note: string; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; opened_at: string | null; by_name: string | null; for_name: string | null; used_name: string | null };
 
 export default async function TeamPage() {
   const me = await requireCan(can.manageTeam);
   const list = await users();
-  const invites = await db.all<InviteRow>(`SELECT i.id, i.kind, i.role, i.email, i.note, i.created_at, i.expires_at, i.used_at, i.revoked_at, c.name AS by_name, t.name AS for_name, u.name AS used_name
+  const invites = await db.all<InviteRow>(`SELECT i.id, i.kind, i.role, i.email, i.note, i.created_at, i.expires_at, i.used_at, i.revoked_at, i.opened_at, c.name AS by_name, t.name AS for_name, u.name AS used_name
     FROM invites i LEFT JOIN users c ON c.id = i.created_by LEFT JOIN users t ON t.id = i.user_id LEFT JOIN users u ON u.id = i.used_by ORDER BY i.id DESC LIMIT 40`);
   const now = new Date().toISOString();
-  const state = (i: InviteRow) => i.used_at ? <span className="chip chip--good">Used by {i.used_name}</span> : i.revoked_at ? <span className="chip chip--mute">Cancelled</span> : i.expires_at < now ? <span className="chip chip--mute">Expired</span> : <span className="chip chip--info">Waiting</span>;
+  const state = (i: InviteRow) => i.used_at ? <span className="chip chip--good">Used by {i.used_name}</span> : i.revoked_at ? <span className="chip chip--mute">Cancelled</span> : i.expires_at < now ? <span className="chip chip--mute">Expired</span> : i.opened_at ? <span className="chip chip--info">Opened, not finished</span> : <span className="chip chip--info">Waiting</span>;
   const owner = list.find((u) => u.role === "owner");
   const candidates = list.filter((u) => u.active && (u.role === "admin" || u.role === "team")).map((u) => ({ id: u.id, name: u.name, role: u.role }));
   return (
