@@ -7,7 +7,7 @@ import { APP_NAME, ROLE_LABEL, type Role } from "@/lib/config";
 import { logout } from "@/app/actions/auth";
 import { initials } from "./ui";
 
-export function TopBar({ user, showTeam }: { user: { name: string; email: string; role: Role }; showTeam: boolean }) {
+export function TopBar({ user, showTeam, showActivity }: { user: { name: string; email: string; role: Role }; showTeam: boolean; showActivity: boolean }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -18,7 +18,8 @@ export function TopBar({ user, showTeam }: { user: { name: string; email: string
   }, []);
   useEffect(() => setOpen(false), [path]);
   const links = [{ href: "/", label: "Dashboard", on: path === "/" || path.startsWith("/b/") || path.startsWith("/c/") }];
-  if (showTeam) links.push({ href: "/team", label: "Team & access", on: path.startsWith("/team") }, { href: "/activity", label: "Activity", on: path.startsWith("/activity") });
+  if (showTeam) links.push({ href: "/team", label: showActivity ? "Team & access" : "Invite", on: path.startsWith("/team") });
+  if (showActivity) links.push({ href: "/activity", label: "Activity", on: path.startsWith("/activity") });
   return (
     <header className="top">
       <div className="top__in">

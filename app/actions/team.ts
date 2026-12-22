@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, nowIso, tx } from "@/lib/db";
 import { newToken, sha256, verifyPassword, hashPassword, passwordProblem } from "@/lib/crypto";
 import { currentUser } from "@/lib/auth";
-import { can, canManageUser } from "@/lib/perm";
+import { can, canManageUser, inviteRoles } from "@/lib/perm";
 import { audit } from "@/lib/audit";
 import type { Role } from "@/lib/config";
 
@@ -20,9 +20,10 @@ const target = (id: number) => db.get<{ id: number; name: string; email: string;
 
 export async function createInvite(fd: FormData): Promise<Res> {
   const me = await currentUser();
-  if (!me || !can.manageTeam(me)) return { ok: false, error: "Only the owner can invite people." };
+  if (!me || !can.invite(me)) return { ok: false, error: "Only an admin, the owner or the developer can invite people." };
   const role = String(fd.get("role"));
   if (role !== "admin" && role !== "team") return { ok: false, error: "Choose Admin or Team." };
+  if (!inviteRoles(me).includes(role)) return { ok: false, error: "Admins can invite Team members only." };
   const email = String(fd.get("email") || "").trim().toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "That email address is not valid." };
   if (email && await db.get("SELECT 1 FROM users WHERE email = ?", [email])) return { ok: false, error: "Someone already has an account with this email." };
@@ -38,8 +39,11 @@ export async function createInvite(fd: FormData): Promise<Res> {
 
 export async function revokeInvite(id: number): Promise<Res> {
   const me = await currentUser();
-  if (!me || !can.manageTeam(me)) return { ok: false, error: "Only the owner can cancel invites." };
-  const n = await db.run("UPDATE invites SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL", [nowIso(), id]);
+  if (!me || !can.invite(me)) return { ok: false, error: "You cannot cancel links." };
+  // Admins may cancel only the invites they made themselves.
+  const n = can.manageTeam(me)
+    ? await db.run("UPDATE invites SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL", [nowIso(), id])
+    : await db.run("UPDATE invites SET revoked_at = ? WHERE id = ? AND created_by = ? AND kind = 'invite' AND used_at IS NULL AND revoked_at IS NULL", [nowIso(), id, me.id]);
   if (!n) return { ok: false, error: "This link was already used or cancelled." };
   await audit(me.id, "cancelled link", String(id));
   revalidatePath("/team");

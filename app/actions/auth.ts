@@ -44,23 +44,32 @@ export async function logout() {
 
 type InviteRow = { id: number; kind: "invite" | "reset"; role: "admin" | "team" | null; email: string | null; user_id: number | null; created_by: number; expires_at: string; used_at: string | null; revoked_at: string | null; opened_at: string | null; open_key: string | null };
 
-// Each browser gets a random key in this cookie. The first browser to press "Open invite" owns the link;
-// any other browser or device is refused, so a forwarded or leaked link is useless.
+// A link works exactly once: the moment someone presses "Open invite" it is used up. The form then stays
+// open in that one browser tab for FORM_MINUTES so they can create the account; reloading or opening the
+// link again anywhere (even in the same browser) shows "already opened". The browser that opened it gets a
+// random key in this cookie, so the form can only be finished there.
 const INVITE_COOKIE = "ops_ik";
+const FORM_MINUTES = 30;
 const browserKey = async () => {
   const k = (await cookies()).get(INVITE_COOKIE)?.value;
   return k ? sha256(k) : null;
 };
 
-/** Finds a link that can still be used, or explains why not. */
-export async function checkInvite(token: string): Promise<{ ok: true; invite: InviteRow; userName?: string } | { ok: false; error: string }> {
+/**
+ * Finds a link that can still be used, or explains why not.
+ * "view": the link page; an opened link is finished. "accept": the account form; the link must have been
+ * opened in this browser within the last FORM_MINUTES.
+ */
+export async function checkInvite(token: string, mode: "view" | "accept" = "view"): Promise<{ ok: true; invite: InviteRow; userName?: string } | { ok: false; error: string }> {
   const inv = await db.get<InviteRow>("SELECT id, kind, role, email, user_id, created_by, expires_at, used_at, revoked_at, opened_at, open_key FROM invites WHERE token_hash = ?", [sha256(token)]);
-  if (!inv) return { ok: false, error: "This link is not valid. Ask the owner for a new one." };
-  if (inv.revoked_at) return { ok: false, error: "This link was cancelled. Ask the owner for a new one." };
+  if (!inv) return { ok: false, error: "This link is not valid. Ask for a new one." };
+  if (inv.revoked_at) return { ok: false, error: "This link was cancelled. Ask for a new one." };
   if (inv.used_at) return { ok: false, error: "This link has already been used. Each link works once." };
-  if (inv.expires_at < nowIso()) return { ok: false, error: "This link has expired. Ask the owner for a new one." };
-  if (inv.opened_at && inv.open_key !== (await browserKey()))
-    return { ok: false, error: "This link was already opened on another device or browser. Each link works once. Ask the owner for a new one." };
+  if (mode === "view" && inv.opened_at) return { ok: false, error: "This link has already been opened. Each link works only once. Ask for a new one." };
+  if (mode === "accept") {
+    if (!inv.opened_at || inv.open_key !== (await browserKey())) return { ok: false, error: "This link has already been opened somewhere else. Ask for a new one." };
+    if (Date.parse(inv.opened_at) + FORM_MINUTES * 6e4 < Date.now()) return { ok: false, error: `The form was open for more than ${FORM_MINUTES} minutes, so the link has expired. Ask for a new one.` };
+  } else if (inv.expires_at < nowIso()) return { ok: false, error: "This link has expired. Ask for a new one." };
   if (inv.kind === "reset") {
     const u = await db.get<{ name: string; active: number }>("SELECT name, active FROM users WHERE id = ?", [inv.user_id]);
     if (!u || !u.active) return { ok: false, error: "This account is turned off." };
@@ -69,20 +78,19 @@ export async function checkInvite(token: string): Promise<{ ok: true; invite: In
   return { ok: true, invite: inv };
 }
 
-/** Claims the link for this browser. Done on a button press, so link previews in chat apps cannot use it up. */
-export async function openInvite(fd: FormData) {
-  const token = String(fd.get("token") || "");
+/** Uses up the link and opens the form in this browser. A button press, so link previews in chat apps cannot use it up. */
+export async function openInvite(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const chk = await checkInvite(token);
-  if (chk.ok && !chk.invite.opened_at) {
-    const jar = await cookies();
-    let key = jar.get(INVITE_COOKIE)?.value;
-    if (!key) {
-      key = randomBytes(32).toString("base64url");
-      jar.set(INVITE_COOKIE, key, { httpOnly: true, sameSite: "lax", secure: await secureCookies(), path: "/", maxAge: 30 * 86400 });
-    }
-    await db.run("UPDATE invites SET opened_at = ?, open_key = ? WHERE id = ? AND opened_at IS NULL", [nowIso(), sha256(key), chk.invite.id]);
+  if (!chk.ok) return chk;
+  const jar = await cookies();
+  let key = jar.get(INVITE_COOKIE)?.value;
+  if (!key) {
+    key = randomBytes(32).toString("base64url");
+    jar.set(INVITE_COOKIE, key, { httpOnly: true, sameSite: "lax", secure: await secureCookies(), path: "/", maxAge: 30 * 86400 });
   }
-  redirect(`/invite/${encodeURIComponent(token)}`);
+  const n = await db.run("UPDATE invites SET opened_at = ?, open_key = ? WHERE id = ? AND opened_at IS NULL", [nowIso(), sha256(key), chk.invite.id]);
+  if (!n) return { ok: false, error: "This link has already been opened. Each link works only once. Ask for a new one." };
+  return { ok: true };
 }
 
 export async function acceptInvite(_: FormState, fd: FormData): Promise<FormState> {
@@ -92,10 +100,9 @@ export async function acceptInvite(_: FormState, fd: FormData): Promise<FormStat
   const password = String(fd.get("password") || "");
   const confirm = String(fd.get("confirm") || "");
   const fields = { name, email };
-  const chk = await checkInvite(token);
+  const chk = await checkInvite(token, "accept");
   if (!chk.ok) return { error: chk.error, fields };
   const inv = chk.invite;
-  if (!inv.opened_at) return { error: "Open the link first, then fill in the form.", fields };
   const problem = passwordProblem(password);
   if (problem) return { error: problem, fields };
   if (password !== confirm) return { error: "The two passwords do not match.", fields };

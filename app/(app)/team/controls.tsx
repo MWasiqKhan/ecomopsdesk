@@ -19,7 +19,7 @@ function LinkResult({ link, text }: { link: string; text: string }) {
   );
 }
 
-export function InviteBox() {
+export function InviteBox({ roles }: { roles: ("admin" | "team")[] }) {
   const [link, setLink] = useState(""), [err, setErr] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -31,10 +31,10 @@ export function InviteBox() {
         if (!r.ok) { setErr(r.error); setLink(""); return; }
         setErr(""); setLink(r.link!); router.refresh();
       }))}>
-        <p className="muted small">Nobody can sign up on their own. Make a link, send it to the person, and they set their own password. Each link works once.</p>
+        <p className="muted small">Nobody can sign up on their own. Make a link, send it to the person, and they set their own email and password. The link expires the moment it is opened, so it works only once; after that they sign in normally from any device.</p>
         {err && <div className="err" role="alert">{err}</div>}
         <div className="fr">
-          <div className="f"><label htmlFor="iv-role">Role</label><select id="iv-role" name="role" defaultValue="team"><option value="team">Team: daily work, passwords hidden</option><option value="admin">Admin: also clients and passwords</option></select></div>
+          <div className="f"><label htmlFor="iv-role">Role</label><select id="iv-role" name="role" defaultValue="team"><option value="team">Team: daily work, passwords hidden</option>{roles.includes("admin") && <option value="admin">Admin: also clients and passwords</option>}</select></div>
           <div className="f"><label htmlFor="iv-days">Link expires in</label><select id="iv-days" name="days" defaultValue="7"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option></select></div>
         </div>
         <div className="fr">
