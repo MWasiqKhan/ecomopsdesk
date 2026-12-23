@@ -30,7 +30,7 @@ function workDate(v: FormDataEntryValue | null): string | null {
 // ---------------- clients ----------------
 export async function saveClient(fd: FormData): Promise<Res> {
   const me = await currentUser();
-  if (!me || !can.manageClients(me)) return fail("Only admins can add or edit clients.");
+  if (!me || !can.manageClients(me)) return fail("Only admins and account managers can add or edit clients.");
   const id = Number(fd.get("id")) || 0;
   const brand = str(fd, "brand"), platform = str(fd, "platform");
   if (!BRANDS.some((b) => b.id === brand)) return fail("Choose a brand.");
@@ -71,7 +71,7 @@ export async function saveClient(fd: FormData): Promise<Res> {
 
 export async function deleteClient(id: number, typed: string): Promise<Res> {
   const me = await currentUser();
-  if (!me || !can.manageClients(me)) return fail("Only admins can delete clients.");
+  if (!me || !can.deleteClients(me)) return fail("Only admins can delete clients.");
   const c = validId(id) ? await db.get<{ name: string; store: string }>("SELECT name, store FROM clients WHERE id = ?", [id]) : null;
   if (!c) return fail("This client no longer exists.");
   if (typed.trim().toLowerCase() !== c.store.toLowerCase()) return fail(`Type the store name "${c.store}" to confirm.`);

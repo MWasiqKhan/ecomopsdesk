@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireCan } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/data";
-import { can, canManageUser, inviteRoles } from "@/lib/perm";
+import { can, canManageUser, inviteRoles, isGivenRole } from "@/lib/perm";
 import { ROLE_LABEL, type Role } from "@/lib/config";
 import { fmtStamp } from "@/lib/format";
 import { Crumbs } from "@/components/ui";
@@ -23,11 +23,11 @@ export default async function TeamPage() {
   const formOpen = (i: InviteRow) => !!i.opened_at && Date.parse(i.opened_at) + 30 * 6e4 > Date.now();
   const state = (i: InviteRow) => i.used_at ? <span className="chip chip--good">Used by {i.used_name}</span> : i.revoked_at ? <span className="chip chip--mute">Cancelled</span> : i.opened_at ? (formOpen(i) ? <span className="chip chip--info">Opened, filling in the form</span> : <span className="chip chip--mute">Opened, no account made</span>) : i.expires_at < now ? <span className="chip chip--mute">Expired</span> : <span className="chip chip--info">Waiting</span>;
   const owner = list.find((u) => u.role === "owner");
-  const candidates = list.filter((u) => u.active && (u.role === "admin" || u.role === "team")).map((u) => ({ id: u.id, name: u.name, role: u.role }));
+  const candidates = list.filter((u) => u.active && isGivenRole(u.role)).map((u) => ({ id: u.id, name: u.name, role: u.role }));
   return (
     <>
       <Crumbs items={[{ href: "/", label: "Dashboard" }, { label: full ? "Team & access" : "Invite" }]} />
-      <div className="head"><div><span className="eyebrow">{full ? `Only the owner${me.role === "developer" ? " and the developer" : ""} can see this page` : "Admins can invite Team members"}</span><h1>{full ? <>Team &amp; access</> : "Invite people"}</h1></div></div>
+      <div className="head"><div><span className="eyebrow">{full ? `Only the owner${me.role === "developer" ? " and the developer" : ""} can see this page` : "Admins can invite Account Managers and Team members"}</span><h1>{full ? <>Team &amp; access</> : "Invite people"}</h1></div></div>
       <div className="stack">
         <div className="grid2">
           <InviteBox roles={inviteRoles(me)} />

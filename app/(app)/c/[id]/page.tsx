@@ -60,7 +60,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
         </div>
         <ReportButton clientId={c.id} name={c.name} store={c.store} />
         {admin && <ClientFormButton brand={c.brand} platform={c.platform} users={team} client={c} label="Edit details" />}
-        {admin && <DeleteClientButton id={c.id} store={c.store} back={`/b/${b.id}/${p.id}`} />}
+        {can.deleteClients(user) && <DeleteClientButton id={c.id} store={c.store} back={`/b/${b.id}/${p.id}`} />}
       </div>
 
       <div className="stack">
@@ -69,7 +69,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
             <div className="panel__h"><h2>Account</h2></div>
             <div className="panel__b kv">
               <div className="k">Account email</div><div className="v">{c.email ? <><span>{c.email}</span><CopyButton value={c.email} /></> : <span className="muted">Not saved</span>}</div>
-              <div className="k">Account password</div><div className="v">{c.password === null ? <span className="lock">Only admins can see passwords</span> : <Secret value={c.password} />}</div>
+              <div className="k">Account password</div><div className="v">{c.password === null ? <span className="lock">Only admins and account managers can see passwords</span> : <Secret value={c.password} />}</div>
               <div className="k">Store link</div><div className="v">{c.link ? <><a href={c.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--blue)", fontWeight: 600 }}>{c.link.replace(/^https?:\/\//, "")}</a><CopyButton value={c.link} /></> : <span className="muted">Not saved</span>}</div>
               <div className="k">Account registered</div><div className="v"><span className="num">{fmtDate(c.reg_date)}</span></div>
               <div className="k">Account active</div><div className="v">{c.active_date ? <span className="num">{fmtDate(c.active_date)}</span> : <span className="chip chip--warn">Not active yet</span>}</div>

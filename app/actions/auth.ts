@@ -42,7 +42,7 @@ export async function logout() {
   redirect("/login");
 }
 
-type InviteRow = { id: number; kind: "invite" | "reset"; role: "admin" | "team" | null; email: string | null; user_id: number | null; created_by: number; expires_at: string; used_at: string | null; revoked_at: string | null; opened_at: string | null; open_key: string | null };
+type InviteRow = { id: number; kind: "invite" | "reset"; role: "admin" | "manager" | "team" | null; email: string | null; user_id: number | null; created_by: number; expires_at: string; used_at: string | null; revoked_at: string | null; opened_at: string | null; open_key: string | null };
 
 // A link works exactly once: the moment someone presses "Open invite" it is used up. The form then stays
 // open in that one browser tab for FORM_MINUTES so they can create the account; reloading or opening the

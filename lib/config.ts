@@ -5,7 +5,7 @@ export const APP_TAGLINE = "Daily operations for EcomAuto & EcomDigitz";
 export type BrandId = "ecomauto" | "ecomdigitz";
 export type PlatformId = "shopify" | "amazon" | "etsy" | "walmart" | "tiktok" | "ebay";
 export type ModuleId = "listings" | "orders" | "replies" | "refunds";
-export type Role = "developer" | "owner" | "admin" | "team";
+export type Role = "developer" | "owner" | "admin" | "manager" | "team";
 
 export const BRANDS: { id: BrandId; name: string; logo: string | null }[] = [
   { id: "ecomauto", name: "EcomAuto", logo: "/img/logo.png" },
@@ -34,7 +34,7 @@ export const REFUND_STATUS = ["Requested", "Approved", "Refunded", "Rejected"] a
 export const SOURCES = ["Amazon", "Walmart", "AliExpress", "Home Depot", "Target", "CJ Dropshipping", "eBay", "Zendrop"];
 export const CLIENT_STATUS = { active: "Active", pending: "Pending setup", paused: "Paused" } as const;
 
-export const ROLE_LABEL: Record<Role, string> = { developer: "Developer", owner: "Owner", admin: "Admin", team: "Team" };
+export const ROLE_LABEL: Record<Role, string> = { developer: "Developer", owner: "Owner", admin: "Admin", manager: "Account Manager", team: "Team" };
 
 export const brandOf = (id: string) => BRANDS.find((b) => b.id === id);
 export const platformOf = (id: string) => PLATFORMS.find((p) => p.id === id);

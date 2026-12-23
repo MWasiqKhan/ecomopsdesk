@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, nowIso, tx } from "@/lib/db";
 import { newToken, sha256, verifyPassword, hashPassword, passwordProblem } from "@/lib/crypto";
 import { currentUser } from "@/lib/auth";
-import { can, canManageUser, inviteRoles } from "@/lib/perm";
+import { can, canManageUser, inviteRoles, isGivenRole } from "@/lib/perm";
 import { audit } from "@/lib/audit";
 import type { Role } from "@/lib/config";
 
@@ -22,8 +22,8 @@ export async function createInvite(fd: FormData): Promise<Res> {
   const me = await currentUser();
   if (!me || !can.invite(me)) return { ok: false, error: "Only an admin, the owner or the developer can invite people." };
   const role = String(fd.get("role"));
-  if (role !== "admin" && role !== "team") return { ok: false, error: "Choose Admin or Team." };
-  if (!inviteRoles(me).includes(role)) return { ok: false, error: "Admins can invite Team members only." };
+  if (!isGivenRole(role)) return { ok: false, error: "Choose a role." };
+  if (!inviteRoles(me).includes(role)) return { ok: false, error: "Admins can invite Account Managers and Team members only." };
   const email = String(fd.get("email") || "").trim().toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "That email address is not valid." };
   if (email && await db.get("SELECT 1 FROM users WHERE email = ?", [email])) return { ok: false, error: "Someone already has an account with this email." };
@@ -53,7 +53,7 @@ export async function revokeInvite(id: number): Promise<Res> {
 export async function setRole(userId: number, role: string): Promise<Res> {
   const me = await currentUser(), t = await target(userId);
   if (!me || !t) return { ok: false, error: "Account not found." };
-  if (role !== "admin" && role !== "team") return { ok: false, error: "Choose Admin or Team." };
+  if (!isGivenRole(role)) return { ok: false, error: "Choose a role." };
   if (t.role === "owner") return { ok: false, error: "The owner's role changes only by transferring ownership." };
   if (!canManageUser(me, t)) return { ok: false, error: "You cannot change this account." };
   await db.run("UPDATE users SET role = ? WHERE id = ?", [role, userId]);
@@ -98,7 +98,7 @@ export async function transferOwnership(fd: FormData): Promise<Res> {
   if (!me || !can.transferOwnership(me)) return { ok: false, error: "Only the owner can transfer ownership." };
   const t = await target(Number(fd.get("userId")));
   if (!t || !t.active) return { ok: false, error: "Choose an active account." };
-  if (t.role !== "admin" && t.role !== "team") return { ok: false, error: "Ownership can go to an Admin or Team member only." };
+  if (!isGivenRole(t.role)) return { ok: false, error: "Ownership can go to an Admin, Account Manager or Team member only." };
   const pw = await db.get<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", [me.id]);
   if (!pw || !verifyPassword(String(fd.get("password") || ""), pw.password_hash)) return { ok: false, error: "Your password is incorrect." };
   if (String(fd.get("confirm") || "").trim().toUpperCase() !== "TRANSFER") return { ok: false, error: "Type TRANSFER to confirm." };

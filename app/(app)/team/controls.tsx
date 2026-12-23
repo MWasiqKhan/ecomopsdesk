@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createInvite, createResetLink, revokeInvite, setActive, setRole, transferOwnership } from "@/app/actions/team";
 import { ROLE_LABEL, type Role } from "@/lib/config";
+import type { GivenRole } from "@/lib/perm";
 import { CopyButton } from "@/components/copy";
 import { Overlay, CloseX } from "@/components/overlay";
 import { useToast } from "@/components/toast";
@@ -19,7 +20,7 @@ function LinkResult({ link, text }: { link: string; text: string }) {
   );
 }
 
-export function InviteBox({ roles }: { roles: ("admin" | "team")[] }) {
+export function InviteBox({ roles }: { roles: GivenRole[] }) {
   const [link, setLink] = useState(""), [err, setErr] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -34,7 +35,7 @@ export function InviteBox({ roles }: { roles: ("admin" | "team")[] }) {
         <p className="muted small">Nobody can sign up on their own. Make a link, send it to the person, and they set their own email and password. The link expires the moment it is opened, so it works only once; after that they sign in normally from any device.</p>
         {err && <div className="err" role="alert">{err}</div>}
         <div className="fr">
-          <div className="f"><label htmlFor="iv-role">Role</label><select id="iv-role" name="role" defaultValue="team"><option value="team">Team: daily work, passwords hidden</option>{roles.includes("admin") && <option value="admin">Admin: also clients and passwords</option>}</select></div>
+          <div className="f"><label htmlFor="iv-role">Role</label><select id="iv-role" name="role" defaultValue="team"><option value="team">Team: daily work, passwords hidden</option><option value="manager">Account Manager: also adds and edits clients</option>{roles.includes("admin") && <option value="admin">Admin: also deletes clients and invites people</option>}</select></div>
           <div className="f"><label htmlFor="iv-days">Link expires in</label><select id="iv-days" name="days" defaultValue="7"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option></select></div>
         </div>
         <div className="fr">
@@ -100,7 +101,7 @@ export function UserRowActions({ user }: { user: { id: number; name: string; rol
     <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
       {user.role !== "owner" && (
         <select aria-label={`Role for ${user.name}`} className="btn btn--sm" value={user.role} disabled={pending} onChange={(e) => run(() => setRole(user.id, e.target.value), "Role changed")}>
-          <option value="admin">Admin</option><option value="team">Team</option>
+          <option value="admin">Admin</option><option value="manager">Account Manager</option><option value="team">Team</option>
         </select>
       )}
       {user.active && <button type="button" className="btn btn--sm" disabled={pending} onClick={() => run(() => createResetLink(user.id), "")}>Reset link</button>}

@@ -83,6 +83,7 @@ p { margin: 0; }
 .role--developer { background: #F1EBFF; color: #6B3FD6; }
 .role--owner { background: var(--orange-soft); color: var(--orange); }
 .role--admin { background: var(--blue-soft); color: var(--blue); }
+.role--manager { background: #E6F6EE; color: #1E8A5A; }
 .role--team { background: var(--surface-3); color: var(--ink-2); }
 
 .f { display: grid; gap: 5px; min-width: 0; }

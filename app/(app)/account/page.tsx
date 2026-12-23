@@ -12,6 +12,7 @@ const WHAT: Record<string, string> = {
   developer: "Full control of everything, including appointing the owner.",
   owner: "Invite people, change roles, turn accounts off, transfer ownership, plus everything an Admin can do.",
   admin: "Add, edit and delete clients, see client passwords, plus all daily work.",
+  manager: "Add clients and edit their details (platform, store, account login, VPS), see client passwords, plus all daily work. Deleting clients stays with Admins.",
   team: "Fill in listings, orders, buyer replies, refunds and remarks. Client passwords stay hidden.",
 };
 

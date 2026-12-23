@@ -124,5 +124,5 @@ export function attention(all: ClientStat[], limit = 10): Attention[] {
 export type UserRow = { id: number; name: string; email: string; role: Role; active: number; created_at: string; last_login_at: string | null; invited_by_name: string | null };
 export const users = () =>
   db.all<UserRow>(`SELECT u.id, u.name, u.email, u.role, u.active, u.created_at, u.last_login_at, i.name AS invited_by_name FROM users u LEFT JOIN users i ON i.id = u.invited_by
-    ORDER BY CASE u.role WHEN 'developer' THEN 0 WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END, lower(u.name)`);
+    ORDER BY CASE u.role WHEN 'developer' THEN 0 WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 WHEN 'manager' THEN 3 ELSE 4 END, lower(u.name)`);
 export const activeUsers = () => db.all<{ id: number; name: string; role: Role }>(`SELECT id, name, role FROM users WHERE active = 1 AND role != 'developer' ORDER BY lower(name)`);

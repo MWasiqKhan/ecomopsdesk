@@ -11,14 +11,14 @@ export interface Q {
   run(sql: string, params?: unknown[]): Promise<number>; // rows changed
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,                 -- always stored in lower case
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('developer','owner','admin','team')),
+    role TEXT NOT NULL CHECK (role IN ('developer','owner','admin','manager','team')),
     active INTEGER NOT NULL DEFAULT 1,
     invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
@@ -42,7 +42,7 @@ const SCHEMA = `
     id SERIAL PRIMARY KEY,
     token_hash TEXT NOT NULL UNIQUE,
     kind TEXT NOT NULL CHECK (kind IN ('invite','reset')),
-    role TEXT CHECK (role IN ('admin','team')),
+    role TEXT CHECK (role IN ('admin','manager','team')),
     email TEXT,
     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     note TEXT NOT NULL DEFAULT '',
@@ -56,6 +56,11 @@ const SCHEMA = `
   -- v2: a link belongs to the first browser that opens it (open_key = SHA-256 of that browser's cookie)
   ALTER TABLE invites ADD COLUMN IF NOT EXISTS opened_at TEXT;
   ALTER TABLE invites ADD COLUMN IF NOT EXISTS open_key TEXT;
+  -- v3: Account Manager role (adds and edits clients)
+  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('developer','owner','admin','manager','team'));
+  ALTER TABLE invites DROP CONSTRAINT IF EXISTS invites_role_check;
+  ALTER TABLE invites ADD CONSTRAINT invites_role_check CHECK (role IN ('admin','manager','team'));
 
   CREATE TABLE IF NOT EXISTS login_attempts (
     key TEXT PRIMARY KEY,
