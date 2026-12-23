@@ -24,6 +24,7 @@ export function StatusChip({ s }: { s: keyof typeof CLIENT_STATUS }) {
 export const RoleChip = ({ r }: { r: Role }) => <span className={`role role--${r}`}>{ROLE_LABEL[r]}</span>;
 
 export function DeliveryChip({ s }: { s: string }) {
+  if (!s) return null;
   const cls = s === "Delivered" ? "good" : s === "Returned" ? "bad" : s === "Processing" ? "mute" : "info";
   return <span className={`chip chip--${cls}`}>{s}</span>;
 }

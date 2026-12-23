@@ -137,6 +137,24 @@ function DayDrawer(p: Props & { date: string; focusOrders: boolean; entry?: DayE
   );
 }
 
+/** Orders saved without a date (imported from a sheet). Editing one asks for its date and moves it onto the calendar. */
+export function UndatedOrders({ clientId, orders, today }: { clientId: number; orders: OrderRow[]; today: string }) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const [, start] = useTransition();
+  const router = useRouter(), toast = useToast();
+  const total = orders.reduce((a, o) => a + o.expense_cents, 0);
+  return (
+    <section className="panel" id="undated">
+      <div className="panel__h"><h2>Orders without a date</h2><span className="muted small">{orders.length} order{orders.length === 1 ? "" : "s"} · {money(total)} company expense · open Edit to set the date</span></div>
+      <div className="panel__b items undated">
+        {orders.map((o) => editing === o.id
+          ? <OrderForm key={o.id} clientId={clientId} date="" today={today} order={o} onDone={() => setEditing(null)} />
+          : <OrderCard key={o.id} o={o} onEdit={() => setEditing(o.id)} onDelete={() => start(async () => { const r = await deleteOrder(o.id); if (!r.ok) return toast(r.error, true); toast("Order deleted"); router.refresh(); })} />)}
+      </div>
+    </section>
+  );
+}
+
 function OrderCard({ o, onEdit, onDelete }: { o: OrderRow; onEdit: () => void; onDelete: () => void }) {
   const profit = o.platform_cents - o.client_cost_cents;
   return (
@@ -150,7 +168,7 @@ function OrderCard({ o, onEdit, onDelete }: { o: OrderRow; onEdit: () => void; o
       </div>
       <dl>
         <dt>Tracking number</dt><dd className="num">{o.tracking || "—"}</dd>
-        <dt>Delivery status</dt><dd>{o.status}</dd>
+        <dt>Delivery status</dt><dd>{o.status || "—"}</dd>
         <dt>Order source</dt><dd>{o.source || "—"}</dd>
         <dt>Order card</dt><dd>{o.card || "—"}</dd>
         {o.remark && <><dt>Remarks</dt><dd style={{ wordBreak: "normal" }}>{o.remark}</dd></>}
@@ -160,7 +178,7 @@ function OrderCard({ o, onEdit, onDelete }: { o: OrderRow; onEdit: () => void; o
   );
 }
 
-function OrderForm(p: { clientId: number; date: string; order?: OrderRow; onDone: () => void }) {
+function OrderForm(p: { clientId: number; date: string; today?: string; order?: OrderRow; onDone: () => void }) {
   const router = useRouter(), toast = useToast();
   const [err, setErr] = useState(""), [pending, start] = useTransition();
   const o = p.order;
@@ -170,7 +188,8 @@ function OrderForm(p: { clientId: number; date: string; order?: OrderRow; onDone
     <form className="itemform" onSubmit={submitWith((fd) => start(async () => { const r = await saveOrder(fd); if (!r.ok) return setErr(r.error); toast("Order saved"); router.refresh(); p.onDone(); }))}>
       <h3>{o ? "Edit order" : "Add fulfilled order"}</h3>
       {err && <div className="err" role="alert">{err}</div>}
-      <input type="hidden" name="id" value={o?.id ?? ""} /><input type="hidden" name="client_id" value={p.clientId} /><input type="hidden" name="date" value={p.date} />
+      <input type="hidden" name="id" value={o?.id ?? ""} /><input type="hidden" name="client_id" value={p.clientId} />{p.date && <input type="hidden" name="date" value={p.date} />}
+      {!p.date && <div className="f"><label htmlFor="o-date">Order date</label><input id="o-date" name="date" type="date" required max={p.today} /><small>Saving puts this order on that day in the calendar.</small></div>}
       <div className="f"><label htmlFor="o-no">Order number</label><input id="o-no" name="order_no" required maxLength={60} defaultValue={o?.order_no} autoFocus /></div>
       <div className="fr">
         <div className="f"><label htmlFor="o-exp">Company expense ($)</label><input id="o-exp" name="expense" inputMode="decimal" placeholder="0.00" defaultValue={centsToInput(o?.expense_cents)} required /></div>
@@ -182,7 +201,7 @@ function OrderForm(p: { clientId: number; date: string; order?: OrderRow; onDone
       </div>
       <div className="f"><label htmlFor="o-tr">Tracking number</label><input id="o-tr" name="tracking" maxLength={80} defaultValue={o?.tracking} /></div>
       <div className="fr">
-        <div className="f"><label htmlFor="o-st">Delivery status</label><select id="o-st" name="status" defaultValue={o?.status ?? "Shipped"}>{DELIVERY.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="f"><label htmlFor="o-st">Delivery status</label><select id="o-st" name="status" defaultValue={o ? o.status : "Shipped"}><option value="">Not set</option>{DELIVERY.map((s) => <option key={s}>{s}</option>)}</select></div>
         <div className="f"><label htmlFor="o-src">Order source</label><input id="o-src" name="source" list="o-src-list" maxLength={60} defaultValue={o?.source} placeholder="Where it was bought" /><datalist id="o-src-list">{SOURCES.map((s) => <option key={s} value={s} />)}</datalist></div>
       </div>
       <div className="f"><label htmlFor="o-card">Order card</label><input id="o-card" name="card" maxLength={40} defaultValue={o?.card} placeholder="e.g. Visa ••4821" /><small>Card name and last 4 digits only. Full card numbers are refused.</small></div>

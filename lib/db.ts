@@ -11,7 +11,7 @@ export interface Q {
   run(sql: string, params?: unknown[]): Promise<number>; // rows changed
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -61,6 +61,8 @@ const SCHEMA = `
   ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('developer','owner','admin','manager','team'));
   ALTER TABLE invites DROP CONSTRAINT IF EXISTS invites_role_check;
   ALTER TABLE invites ADD CONSTRAINT invites_role_check CHECK (role IN ('admin','manager','team'));
+  -- v4: orders imported from a sheet may have no date yet
+  ALTER TABLE orders ALTER COLUMN date DROP NOT NULL;
 
   CREATE TABLE IF NOT EXISTS login_attempts (
     key TEXT PRIMARY KEY,

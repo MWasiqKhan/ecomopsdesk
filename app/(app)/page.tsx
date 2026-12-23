@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { attention, clientStats } from "@/lib/data";
-import { BRANDS, brandOf, platformOf } from "@/lib/config";
+import { BRANDS, brandOf, clientLabel, platformOf } from "@/lib/config";
 import { fmtDate, fmtDay, todayStr } from "@/lib/format";
 import { BrandLogo } from "@/components/ui";
 
@@ -49,7 +49,7 @@ export default async function Home() {
           {att.length ? att.map((a, i) => (
             <Link key={i} href={`/c/${a.client.id}`}>
               <i className={`sev sev--${a.level}`} />
-              <div><strong>{a.client.name} · {a.client.store}</strong><span>{brandOf(a.client.brand)?.name} · {platformOf(a.client.platform)?.name} · {a.text.replace(/\d{4}-\d{2}-\d{2}/, (d) => fmtDate(d))}</span></div>
+              <div><strong>{clientLabel(a.client)}</strong><span>{brandOf(a.client.brand)?.name} · {platformOf(a.client.platform)?.name} · {a.text.replace(/\d{4}-\d{2}-\d{2}/, (d) => fmtDate(d))}</span></div>
               <span className="go">Open</span>
             </Link>
           )) : <div className="empty">{all.length ? "Everything is up to date." : "No clients yet. Open a brand and a platform to add the first client."}</div>}

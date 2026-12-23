@@ -37,7 +37,6 @@ export async function saveClient(fd: FormData): Promise<Res> {
   if (!PLATFORMS.some((p) => p.id === platform)) return fail("Choose a platform.");
   const name = str(fd, "name", 80), store = str(fd, "store", 80);
   if (!name) return fail("Enter the client's name.");
-  if (!store) return fail("Enter the store name.");
   const email = str(fd, "email", 120);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("The account email is not valid.");
   const link = str(fd, "link", 300);
@@ -74,7 +73,8 @@ export async function deleteClient(id: number, typed: string): Promise<Res> {
   if (!me || !can.deleteClients(me)) return fail("Only admins can delete clients.");
   const c = validId(id) ? await db.get<{ name: string; store: string }>("SELECT name, store FROM clients WHERE id = ?", [id]) : null;
   if (!c) return fail("This client no longer exists.");
-  if (typed.trim().toLowerCase() !== c.store.toLowerCase()) return fail(`Type the store name "${c.store}" to confirm.`);
+  const word = c.store || c.name;
+  if (typed.trim().toLowerCase() !== word.toLowerCase()) return fail(`Type "${word}" to confirm.`);
   await db.run("DELETE FROM clients WHERE id = ?", [id]);
   await audit(me.id, "deleted client", `${c.name} · ${c.store}`);
   return done();
@@ -142,16 +142,19 @@ export async function saveOrder(fd: FormData): Promise<Res> {
   const exp = toCents(fd.get("expense")), cc = toCents(fd.get("client_cost")), pl = toCents(fd.get("platform"));
   if (exp === null || cc === null || pl === null) return fail("Amounts must be numbers like 24.99");
   const status = str(fd, "status");
-  if (!(DELIVERY as readonly string[]).includes(status)) return fail("Choose a delivery status.");
+  if (status && !(DELIVERY as readonly string[]).includes(status)) return fail("Choose a delivery status.");
   const card = str(fd, "card", 40);
   if (/\d{7,}/.test(card.replace(/[\s-]/g, ""))) return fail("Save only the card name and last 4 digits, never the full card number.");
   const vals = [orderNo, exp, cc, pl, str(fd, "tracking", 80), status, str(fd, "source", 60), card, str(fd, "remark", 300)];
   try {
     const newId = await tx(async (q) => {
       if (id) {
-        const n = await q.run(`UPDATE orders SET order_no=?, expense_cents=?, client_cost_cents=?, platform_cents=?, tracking=?, status=?, source=?, card=?, remark=?, updated_by=?, updated_at=?
-          WHERE id=? AND client_id=?`, [...vals, me.id, nowIso(), id, clientId]);
-        if (!n) throw new Error("gone");
+        // An order without a date (imported from a sheet) gets the date chosen in the form.
+        const was = await q.get<{ date: string | null }>("SELECT date FROM orders WHERE id = ? AND client_id = ?", [id, clientId]);
+        if (!was) throw new Error("gone");
+        await q.run(`UPDATE orders SET order_no=?, expense_cents=?, client_cost_cents=?, platform_cents=?, tracking=?, status=?, source=?, card=?, remark=?, updated_by=?, updated_at=?, date=COALESCE(date, ?)
+          WHERE id=? AND client_id=?`, [...vals, me.id, nowIso(), date, id, clientId]);
+        if (was.date === null) await syncFulfilled(q, clientId, date, me.id);
         return id;
       }
       const r = await q.get<{ id: number }>(`INSERT INTO orders (client_id, date, order_no, expense_cents, client_cost_cents, platform_cents, tracking, status, source, card, remark, created_by, created_at, updated_by, updated_at)

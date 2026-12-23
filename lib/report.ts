@@ -30,7 +30,7 @@ export async function buildReport(clientId: number, kind: ReportKind, period: st
   const hidden = "Hidden (admins only)";
   const pw = can.seeSecrets(who) ? c.password || "—" : hidden;
   const ords = await orders(c.id, from, to);
-  const base: [string, string][] = [["Client", c.name], ["Store", c.store], ["Brand / platform", `${brandOf(c.brand)?.name} / ${platformOf(c.platform)?.name}`], ["Account email", c.email || "—"], ["Account password", pw], ["Store link", c.link || "—"]];
+  const base: [string, string][] = [["Client", c.name], ["Store", c.store || "—"], ["Brand / platform", `${brandOf(c.brand)?.name} / ${platformOf(c.platform)?.name}`], ["Account email", c.email || "—"], ["Account password", pw], ["Store link", c.link || "—"]];
   const S: Section[] = [];
   if (kind === "company") {
     S.push({ title: "Client details", kv: [...base, ["Status", CLIENT_STATUS[c.status]], ["Handled by", c.manager_name || "—"], ["Account registered", fmtDate(c.reg_date)], ["Account active", c.active_date ? fmtDate(c.active_date) : "Not active yet"],

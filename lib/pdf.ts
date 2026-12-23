@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
-import { BRANDS } from "./config";
+import { BRANDS, clientLabel } from "./config";
 import type { Report } from "./report";
 
 // The built-in PDF fonts only cover Latin-1 plus a few typographic marks.
@@ -31,7 +31,7 @@ export function reportPdf(r: Report): Uint8Array {
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTE);
   doc.text(clean(`Period: ${r.period}`), W - M, y + 26, { align: "right" });
   doc.text(clean(`Generated ${r.made} by ${r.by}`), W - M, y + 38, { align: "right" });
-  doc.text(clean(`${r.client} · ${r.store} · ${r.platform}`), M, y + 46);
+  doc.text(clean(`${clientLabel({ name: r.client, store: r.store })} · ${r.platform}`), M, y + 46);
   y += 56; doc.setDrawColor(...BLUE); doc.setLineWidth(2.5); doc.line(M, y, W - M, y); y += 22;
   const last = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 

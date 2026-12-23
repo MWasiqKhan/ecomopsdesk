@@ -350,3 +350,8 @@ tr:last-child td { border-bottom: 0; }
   .rep__t { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* orders imported without a date */
+.undated { padding: 14px 18px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+.undated .itemform { grid-column: 1 / -1; }
+

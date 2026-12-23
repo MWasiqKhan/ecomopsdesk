@@ -6,6 +6,7 @@ import type { Report, ReportKind } from "@/lib/report";
 import { addMonths, monthName, todayStr } from "@/lib/format";
 import { Overlay, CloseX } from "@/components/overlay";
 import { BrandLogo, Icon } from "@/components/ui";
+import { clientLabel } from "@/lib/config";
 
 const periods = () => {
   const m = todayStr().slice(0, 7);
@@ -16,7 +17,7 @@ function Preview({ r }: { r: Report }) {
   return (
     <article className="rep">
       <div className="rep__h">
-        <div style={{ display: "grid", gap: 6 }}><BrandLogo id={r.brand} /><span className="muted small">{r.client} · {r.store} · {r.platform}</span></div>
+        <div style={{ display: "grid", gap: 6 }}><BrandLogo id={r.brand} /><span className="muted small">{clientLabel({ name: r.client, store: r.store })} · {r.platform}</span></div>
         <div className="rep__t"><b>{r.title}</b><span>Period: {r.period}</span><span>Generated {r.made} by {r.by}</span></div>
       </div>
       {r.sections.map((s) => (

@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { activeUsers, dailySeries, figures, getClient, lastUpdates, remarks } from "@/lib/data";
+import { activeUsers, dailySeries, figures, getClient, lastUpdates, remarks, undatedOrders } from "@/lib/data";
 import { can } from "@/lib/perm";
-import { MODULES, MODULE_IDS, brandOf, platformOf, type ModuleId } from "@/lib/config";
+import { MODULES, MODULE_IDS, brandOf, clientLabel, platformOf, type ModuleId } from "@/lib/config";
 import { addDays, daysBetween, daysInMonth, fmtDate, money, monthName, todayStr } from "@/lib/format";
 import { Crumbs, Icon, Spark, StatusChip } from "@/components/ui";
 import { CopyButton, Secret } from "@/components/copy";
@@ -16,7 +16,7 @@ import { ReportButton } from "./report";
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const u = await requireUser();
   const c = await getClient(Number((await params).id), u);
-  return { title: c ? `${c.name} · ${c.store}` : "Client" };
+  return { title: c ? clientLabel(c) : "Client" };
 }
 
 export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
@@ -25,9 +25,10 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
   if (!c) notFound();
   const b = brandOf(c.brand)!, p = platformOf(c.platform)!;
   const today = todayStr(), month = today.slice(0, 7), y = addDays(today, -1);
-  const [f, all, last, team, notes, series] = await Promise.all([
+  const [f, all, last, team, notes, series, undated] = await Promise.all([
     figures(c.id, `${month}-01`, `${month}-31`), figures(c.id), lastUpdates(c.id), activeUsers(), remarks(c.id),
     Promise.all(MODULE_IDS.map((k) => dailySeries(c.id, k, month))),
+    undatedOrders(c.id),
   ]);
   const left = c.company_budget_cents - all.expense_cents;
   const used = c.company_budget_cents ? (all.expense_cents / c.company_budget_cents) * 100 : 0;
@@ -56,11 +57,11 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
         <div>
           <span className="eyebrow">{b.name} · {p.name}</span>
           <h1>{c.name}</h1>
-          <div className="head__sub"><span>{c.store}</span><StatusChip s={c.status} /><span>Handled by {c.manager_name || "nobody yet"}</span></div>
+          <div className="head__sub">{c.store && <span>{c.store}</span>}<StatusChip s={c.status} /><span>Handled by {c.manager_name || "nobody yet"}</span></div>
         </div>
         <ReportButton clientId={c.id} name={c.name} store={c.store} />
         {admin && <ClientFormButton brand={c.brand} platform={c.platform} users={team} client={c} label="Edit details" />}
-        {can.deleteClients(user) && <DeleteClientButton id={c.id} store={c.store} back={`/b/${b.id}/${p.id}`} />}
+        {can.deleteClients(user) && <DeleteClientButton id={c.id} store={c.store || c.name} back={`/b/${b.id}/${p.id}`} />}
       </div>
 
       <div className="stack">
@@ -109,7 +110,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
         </section>
 
         <section className="panel">
-          <div className="panel__h"><h2>Work in {monthName(month)}</h2><span className="muted small">Open a row to see its calendar</span></div>
+          <div className="panel__h"><h2>Work in {monthName(month)}</h2>{undated.length > 0 && <Link href={`/c/${c.id}/orders#undated`} className="chip chip--warn">{undated.length} order{undated.length === 1 ? "" : "s"} without a date ({money(undated.reduce((a, o) => a + o.expense_cents, 0))})</Link>}<span className="muted small">Open a row to see its calendar</span></div>
           <div>
             {row("listings", n(f.listings, "Listings added"))}
             {row("orders", <>{n(f.received, "Received")}{n(f.fulfilled, "Fulfilled", "var(--good)")}{n(f.remaining, "Remaining", f.remaining ? "var(--warn)" : undefined)}{n(money(f.expense_cents), "Company expense")}{n(money(f.profit_cents), "Profit", f.profit_cents < 0 ? "var(--bad)" : "var(--good)")}</>)}

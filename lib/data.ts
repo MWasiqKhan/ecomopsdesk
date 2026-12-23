@@ -52,7 +52,9 @@ export type Figures = {
   expense_cents: number; client_cost_cents: number; platform_cents: number; profit_cents: number; order_rows: number; days_worked: number;
 };
 
-/** Totals for one client between two dates (inclusive). */
+const allTime = (from: string, to: string) => from <= "0000-01-01" && to >= "9999-12-31";
+
+/** Totals for one client between two dates (inclusive). All-time totals also count orders that have no date yet. */
 export async function figures(clientId: number, from = "0000-01-01", to = "9999-12-31"): Promise<Figures> {
   const [e, o, r] = await Promise.all([
     db.get<Record<string, number>>(`SELECT
@@ -64,7 +66,7 @@ export async function figures(clientId: number, from = "0000-01-01", to = "9999-
         COUNT(DISTINCT CASE WHEN module IN ('listings','orders','replies') THEN date END)::int AS days_worked
       FROM day_entries WHERE client_id = ? AND date BETWEEN ? AND ?`, [clientId, from, to]),
     db.get<Record<string, number>>(`SELECT COUNT(*)::int AS order_rows, COALESCE(SUM(expense_cents),0)::int AS expense_cents, COALESCE(SUM(client_cost_cents),0)::int AS client_cost_cents,
-        COALESCE(SUM(platform_cents),0)::int AS platform_cents FROM orders WHERE client_id = ? AND date BETWEEN ? AND ?`, [clientId, from, to]),
+        COALESCE(SUM(platform_cents),0)::int AS platform_cents FROM orders WHERE client_id = ? AND (date BETWEEN ? AND ? OR (date IS NULL AND ?))`, [clientId, from, to, allTime(from, to)]),
     db.get<Record<string, number>>(`SELECT COUNT(*)::int AS refunds, COALESCE(SUM(amount_cents),0)::int AS refund_cents,
         COALESCE(SUM(CASE WHEN status IN ('Requested','Approved') THEN 1 ELSE 0 END),0)::int AS open_refunds FROM refunds WHERE client_id = ? AND date BETWEEN ? AND ?`, [clientId, from, to]),
   ]);
@@ -76,10 +78,15 @@ export const dayEntries = (clientId: number, module: ModuleId, from: string, to:
   db.all<DayEntry>(`SELECT e.date, e.count, e.received, e.fulfilled, e.note, u.name AS updated_by_name, e.updated_at
     FROM day_entries e LEFT JOIN users u ON u.id = e.updated_by WHERE e.client_id = ? AND e.module = ? AND e.date BETWEEN ? AND ? ORDER BY e.date`, [clientId, module, from, to]);
 
-export type OrderRow = { id: number; date: string; order_no: string; expense_cents: number; client_cost_cents: number; platform_cents: number; tracking: string; status: string; source: string; card: string; remark: string; updated_by_name: string | null };
+export type OrderRow = { id: number; date: string | null; order_no: string; expense_cents: number; client_cost_cents: number; platform_cents: number; tracking: string; status: string; source: string; card: string; remark: string; updated_by_name: string | null };
 export const orders = (clientId: number, from: string, to: string) =>
   db.all<OrderRow>(`SELECT o.id, o.date, o.order_no, o.expense_cents, o.client_cost_cents, o.platform_cents, o.tracking, o.status, o.source, o.card, o.remark, u.name AS updated_by_name
-    FROM orders o LEFT JOIN users u ON u.id = o.updated_by WHERE o.client_id = ? AND o.date BETWEEN ? AND ? ORDER BY o.date, o.id`, [clientId, from, to]);
+    FROM orders o LEFT JOIN users u ON u.id = o.updated_by WHERE o.client_id = ? AND (o.date BETWEEN ? AND ? OR (o.date IS NULL AND ?)) ORDER BY o.date NULLS LAST, o.id`, [clientId, from, to, allTime(from, to)]);
+
+/** Orders saved without a date (for example imported from a sheet). They count in all-time totals only. */
+export const undatedOrders = (clientId: number) =>
+  db.all<OrderRow>(`SELECT o.id, o.date, o.order_no, o.expense_cents, o.client_cost_cents, o.platform_cents, o.tracking, o.status, o.source, o.card, o.remark, u.name AS updated_by_name
+    FROM orders o LEFT JOIN users u ON u.id = o.updated_by WHERE o.client_id = ? AND o.date IS NULL ORDER BY o.id`, [clientId]);
 
 export type RefundRow = { id: number; date: string; order_no: string; amount_cents: number; reason: string; status: string; updated_by_name: string | null };
 export const refunds = (clientId: number, from: string, to: string) =>

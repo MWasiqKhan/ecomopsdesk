@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { dayEntries, figures, getClient, orders, refunds } from "@/lib/data";
+import { dayEntries, figures, getClient, orders, refunds, undatedOrders } from "@/lib/data";
 import { can } from "@/lib/perm";
-import { MODULES, brandOf, isModule, platformOf } from "@/lib/config";
+import { MODULES, brandOf, clientLabel, isModule, platformOf } from "@/lib/config";
 import { addMonths, daysInMonth, isMonth, money, monthName, todayStr } from "@/lib/format";
 import { Crumbs } from "@/components/ui";
-import { CalendarView } from "./calendar";
+import { CalendarView, UndatedOrders } from "./calendar";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]/[module]">): Promise<Metadata> {
   const p = await params;
@@ -23,10 +23,11 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
   const mod = p.module, today = todayStr(), cur = today.slice(0, 7);
   const month = isMonth(sp.m) ? sp.m : cur;
   const from = `${month}-01`, to = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
-  const [f, entries, ords, refs] = await Promise.all([
+  const [f, entries, ords, refs, undated] = await Promise.all([
     figures(c.id, from, to), dayEntries(c.id, mod, from, to),
     mod === "orders" ? orders(c.id, from, to) : Promise.resolve([]),
     mod === "refunds" ? refunds(c.id, from, to) : Promise.resolve([]),
+    mod === "orders" ? undatedOrders(c.id) : Promise.resolve([]),
   ]);
   const b = brandOf(c.brand)!, pl = platformOf(c.platform)!;
 
@@ -41,7 +42,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
     <>
       <Crumbs items={[{ href: "/", label: "Dashboard" }, { href: `/b/${b.id}`, label: b.name }, { href: `/b/${b.id}/${pl.id}`, label: pl.name }, { href: `/c/${c.id}`, label: c.name }, { label: MODULES[mod].name }]} />
       <div className="head">
-        <div><span className="eyebrow">{c.name} · {c.store}</span><h1>{MODULES[mod].name}</h1></div>
+        <div><span className="eyebrow">{clientLabel(c)}</span><h1>{MODULES[mod].name}</h1></div>
         <div className="mnav">
           <Link href={`?m=${addMonths(month, -1)}`} aria-label="Previous month">‹</Link>
           <b>{monthName(month)}</b>
@@ -57,6 +58,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
         refunds={refs}
         moderator={can.moderate(user)}
       />
+      {undated.length > 0 && <div style={{ marginTop: 18 }}><UndatedOrders clientId={c.id} orders={undated} today={today} /></div>}
     </>
   );
 }

@@ -43,7 +43,7 @@ export function ClientFormButton({ brand, platform, users, client, label, primar
               </div>
               <div className="fr">
                 <div className="f"><label htmlFor="cf-name">Client name</label><input id="cf-name" name="name" required maxLength={80} defaultValue={c?.name} autoFocus /></div>
-                <div className="f"><label htmlFor="cf-store">Store name</label><input id="cf-store" name="store" required maxLength={80} defaultValue={c?.store} /></div>
+                <div className="f"><label htmlFor="cf-store">Store name</label><input id="cf-store" name="store" maxLength={80} defaultValue={c?.store} /></div>
               </div>
               <div className="fr">
                 <div className="f"><label htmlFor="cf-email">Account email</label><input id="cf-email" name="email" type="email" maxLength={120} defaultValue={c?.email} autoComplete="off" /></div>

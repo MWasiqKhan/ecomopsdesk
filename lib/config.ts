@@ -36,6 +36,9 @@ export const CLIENT_STATUS = { active: "Active", pending: "Pending setup", pause
 
 export const ROLE_LABEL: Record<Role, string> = { developer: "Developer", owner: "Owner", admin: "Admin", manager: "Account Manager", team: "Team" };
 
+/** "Client · Store", or just the client when no store name is saved yet. */
+export const clientLabel = (c: { name: string; store: string }) => (c.store ? `${c.name} · ${c.store}` : c.name);
+
 export const brandOf = (id: string) => BRANDS.find((b) => b.id === id);
 export const platformOf = (id: string) => PLATFORMS.find((p) => p.id === id);
 export const isModule = (m: string): m is ModuleId => m in MODULES;
