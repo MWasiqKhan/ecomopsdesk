@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClientStat } from "@/lib/data";
-import { addDays, fmtDate, monthName, todayStr } from "@/lib/format";
+import { addDays, fmtDate, money, monthName, todayStr } from "@/lib/format";
 import { StatusChip } from "@/components/ui";
 
 function Last({ d }: { d: string | null }) {
@@ -31,7 +31,7 @@ export function ClientTable({ rows, brand, platform }: { rows: ClientStat[]; bra
       </div>
       <div className="tbl">
         <table>
-          <thead><tr><th>Client</th><th>Status</th><th>VPS</th><th>Handled by</th><th>Last update</th><th className="r">Orders ({month})</th><th className="r">Pending</th><th className="r">Open refunds</th></tr></thead>
+          <thead><tr><th>Client</th><th>Status</th><th>VPS</th><th>Handled by</th><th>Last update</th><th className="r">Orders ({month})</th><th className="r">All orders</th><th className="r">Product cost</th><th className="r">Pending</th><th className="r">Open refunds</th></tr></thead>
           <tbody>
             {list.map((c) => (
               <tr key={c.id} className="rowlink" onClick={() => router.push(`/c/${c.id}`)}>
@@ -41,11 +41,13 @@ export function ClientTable({ rows, brand, platform }: { rows: ClientStat[]; bra
                 <td>{c.manager_name || "—"}</td>
                 <td><Last d={c.last_update} /></td>
                 <td className="r num">{c.month_orders}</td>
+                <td className="r num">{c.order_count}</td>
+                <td className="r num">{money(c.cost_cents)}</td>
                 <td className="r num" style={c.pending ? { color: "var(--warn)" } : undefined}>{c.pending}</td>
                 <td className="r num" style={c.open_refunds ? { color: "var(--bad)" } : undefined}>{c.open_refunds}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={8} className="empty">{q ? "No client matches your search." : `No ${platform} clients for ${brand} yet.`}</td></tr>}
+            {!list.length && <tr><td colSpan={10} className="empty">{q ? "No client matches your search." : `No ${platform} clients for ${brand} yet.`}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -27,7 +27,7 @@ export async function getClient(id: number, who: Who): Promise<ClientFull | null
   return { ...rest, password: show ? safe(password_enc) : null, vps_login: show ? safe(vps_login_enc) : null };
 }
 
-export type ClientStat = ClientRow & { pending: number; open_refunds: number; last_update: string | null; month_orders: number };
+export type ClientStat = ClientRow & { pending: number; open_refunds: number; last_update: string | null; month_orders: number; order_count: number; cost_cents: number };
 
 /** Clients with their live numbers. Filter by brand and platform, or pass nothing for all. */
 export async function clientStats(filter: { brand?: string; platform?: string } = {}): Promise<ClientStat[]> {
@@ -40,7 +40,9 @@ export async function clientStats(filter: { brand?: string; platform?: string } 
       (SELECT COALESCE(SUM(GREATEST(COALESCE(received,0) - COALESCE(fulfilled,0), 0)),0)::int FROM day_entries WHERE client_id = c.id AND module = 'orders') AS pending,
       (SELECT COUNT(*)::int FROM refunds WHERE client_id = c.id AND status IN ('Requested','Approved')) AS open_refunds,
       (SELECT MAX(date) FROM day_entries WHERE client_id = c.id) AS last_update,
-      (SELECT COALESCE(SUM(received),0)::int FROM day_entries WHERE client_id = c.id AND module = 'orders' AND date LIKE ?) AS month_orders
+      (SELECT COALESCE(SUM(received),0)::int FROM day_entries WHERE client_id = c.id AND module = 'orders' AND date LIKE ?) AS month_orders,
+      (SELECT COUNT(*)::int FROM orders WHERE client_id = c.id) AS order_count,
+      (SELECT COALESCE(SUM(expense_cents),0)::int FROM orders WHERE client_id = c.id) AS cost_cents
     FROM clients c LEFT JOIN users m ON m.id = c.manager_id
     ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY lower(c.name)`, args);

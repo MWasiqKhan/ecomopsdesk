@@ -355,3 +355,7 @@ tr:last-child td { border-bottom: 0; }
 .undated { padding: 14px 18px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
 .undated .itemform { grid-column: 1 / -1; }
 
+.tbl--flat { border: 0; border-radius: 0 0 14px 14px; box-shadow: none; max-height: 420px; overflow-y: auto; }
+.tbl--flat table { min-width: 560px; }
+.tbl--flat thead th { position: sticky; top: 0; z-index: 1; }
+.tbl tfoot td { border-top: 1px solid var(--line); }

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { activeUsers, dailySeries, figures, getClient, lastUpdates, remarks, undatedOrders } from "@/lib/data";
+import { activeUsers, dailySeries, figures, getClient, lastUpdates, remarks, undatedOrders, orders } from "@/lib/data";
 import { can } from "@/lib/perm";
 import { MODULES, MODULE_IDS, brandOf, clientLabel, platformOf, type ModuleId } from "@/lib/config";
 import { addDays, daysBetween, daysInMonth, fmtDate, money, monthName, todayStr } from "@/lib/format";
@@ -30,6 +30,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
     Promise.all(MODULE_IDS.map((k) => dailySeries(c.id, k, month))),
     undatedOrders(c.id),
   ]);
+  const allOrders = await orders(c.id, "0000-01-01", "9999-12-31");
   const left = c.company_budget_cents - all.expense_cents;
   const used = c.company_budget_cents ? (all.expense_cents / c.company_budget_cents) * 100 : 0;
   const admin = can.manageClients(user);
@@ -107,6 +108,21 @@ export default async function ClientPage({ params }: PageProps<"/c/[id]">) {
               <div className="meta">{Math.round(used)}% of the company allocated budget used</div>
             </>}
           </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel__h"><h2>Etsy orders</h2><span className="muted small">{allOrders.length} order{allOrders.length === 1 ? "" : "s"} · product cost {money(allOrders.reduce((a, o) => a + o.expense_cents, 0))}</span>{allOrders.length > 0 && <Link className="btn btn--sm" href={`/c/${c.id}/orders${undated.length ? "#undated" : ""}`}>Edit orders</Link>}</div>
+          {allOrders.length ? (
+            <div className="tbl tbl--flat">
+              <table>
+                <thead><tr><th>Etsy order #</th><th className="r">Product cost (what we paid)</th><th>Date</th><th>Remarks</th></tr></thead>
+                <tbody>
+                  {allOrders.map((o) => <tr key={o.id}><td className="num">{o.order_no}</td><td className="r num">{money(o.expense_cents)}</td><td>{o.date ? fmtDate(o.date) : <span className="chip chip--warn">No date</span>}</td><td className="muted small">{o.remark || "—"}</td></tr>)}
+                </tbody>
+                <tfoot><tr><td><b>Total</b></td><td className="r num"><b>{money(allOrders.reduce((a, o) => a + o.expense_cents, 0))}</b></td><td colSpan={2} /></tr></tfoot>
+              </table>
+            </div>
+          ) : <div className="panel__b muted small">No orders saved yet.</div>}
         </section>
 
         <section className="panel">
